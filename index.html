@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة نبض البيانات</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
+<style>
+/* تخطيط: شريط تحكم ← مؤشرات ← رسم رئيسي + حلقة الهدف ← انفوجرافيك */
+:root{color-scheme:dark;--bg:#0a1428;--panel:#12213d;--line:#243a63;--grid:#1f3357;--ink:#eef4ff;--muted:#9fb1d1;
+--s1:#3987e5;--s2:#d95926;--s3:#199e70;--glow:#4fd1ff;--good:#3ccf8e;--bad:#ff7b72}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(900px 500px at 80% -10%,#173261,transparent),var(--bg);color:var(--ink);font:14px/1.6 Cairo,Tahoma,sans-serif;min-height:100%}
+.wrap{direction:rtl;max-width:1280px;margin:auto;padding-block:20px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header,.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:24px;font-weight:800}h2{margin:0 0 10px;font-size:15px}
+.sub{color:var(--muted);font-size:12px}
+.seg{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px;flex-wrap:wrap}
+button{font:600 13px Cairo,Tahoma,sans-serif;color:var(--muted);background:none;border:0;border-radius:7px;padding:6px 14px;cursor:pointer}
+button[aria-pressed=true]{background:var(--glow);color:#06152b}
+button:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
+.bar{margin-block:16px}
+.live::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--muted);margin-inline-end:7px}
+.live[aria-pressed=true]::before{background:#0b7a4b;animation:p 1.2s infinite}
+@keyframes p{50%{opacity:.25}}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}
+.card{background:linear-gradient(160deg,#162a4d,var(--panel) 60%);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+.k{grid-column:span 3}.c8{grid-column:span 8}.c4{grid-column:span 4}.c6{grid-column:span 6}
+@media(max-width:900px){.k{grid-column:span 6}.c8,.c4,.c6{grid-column:span 12}}
+@media(max-width:420px){.k{grid-column:span 12}}
+.v{font-size:30px;font-weight:800;line-height:1.3;direction:ltr;text-align:right}
+.d{font-size:12px;font-weight:700}.up{color:var(--good)}.down{color:var(--bad)}
+.spark{width:100%;height:34px;display:block;margin-top:4px}
+svg text{fill:var(--muted);font:11px Cairo,Tahoma,sans-serif;direction:ltr}
+.chart{width:100%;display:block}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:6px}
+.donut{display:flex;gap:16px;align-items:center;flex-wrap:wrap;justify-content:center}
+.donut svg{width:170px}.donut ul{list-style:none;margin:0;padding:0;flex:1;min-width:140px}
+li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--grid)}li:last-child{border:0}
+.step{margin:0 auto 6px;background:#1d4f91;border-radius:8px;padding:7px 12px;display:flex;justify-content:space-between;gap:8px;transition:width .8s;min-width:min(100%,230px)}
+.track{height:9px;background:var(--grid);border-radius:9px;overflow:hidden;margin:3px 0 11px}
+.track b{display:block;height:100%;background:var(--s1);border-radius:9px;transition:width .8s}
+.row{display:flex;justify-content:space-between;gap:8px}
+.people{display:grid;grid-template-columns:repeat(10,1fr);gap:7px;max-width:420px;margin:auto}
+.people svg{width:100%;fill:var(--s1);transition:fill .5s}.people svg.off{fill:#33486d}
+.star{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.av{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-size:22px;font-weight:800;background:#1d4f91;border:2px solid var(--glow);flex:none}
+#tip{position:fixed;pointer-events:none;background:#061023;border:1px solid var(--glow);border-radius:8px;padding:6px 10px;font-size:12px;direction:rtl;white-space:pre;z-index:20}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:5px;border-bottom:1px solid var(--grid);text-align:right}
+.scroll{overflow:auto;max-height:280px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<div class="wrap">
+<header>
+ <div><h1>نبض البيانات</h1><div class="sub">بيانات تجريبية للعرض فقط · آخر تحديث <span id="clock"></span></div></div>
+ <div class="seg" id="views" aria-label="القسم"><button data-v="sales" aria-pressed="true">المبيعات</button><button data-v="school" aria-pressed="false">المدرسة</button></div>
+</header>
+<div class="bar">
+ <div class="seg" id="ranges" aria-label="الفترة"><button data-r="7" aria-pressed="false">7 أيام</button><button data-r="30" aria-pressed="false">30 يومًا</button><button data-r="12" aria-pressed="true">12 شهرًا</button></div>
+ <div class="seg"><button id="live" class="live" aria-pressed="true">تحديث مباشر</button><button id="tbl" aria-pressed="false">عرض كجدول</button></div>
+</div>
+<main class="grid">
+ <div id="kpis" style="display:contents"></div>
+ <section class="card c8"><h2 id="mainT"></h2><div class="legend" id="leg"></div><div id="main"></div></section>
+ <section class="card c4"><h2 id="donT"></h2><div class="donut" id="donut"></div></section>
+ <section class="card c4"><h2 id="aT"></h2><div id="a"></div></section>
+ <section class="card c4"><h2 id="bT"></h2><div id="b"></div></section>
+ <section class="card c4"><h2 id="cT"></h2><div id="c"></div></section>
+</main>
+</div>
+<div id="tip" hidden></div>
+<script>
+const $=id=>document.getElementById(id), C=['var(--s1)','var(--s2)','var(--s3)'];
+const rnd=(a,b)=>a+Math.random()*(b-a), fmt=n=>Math.round(n).toLocaleString('en-US');
+let view='sales', range='12', live=true, table=false;
+const LABELS={'7':['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'],
+'30':['أسبوع 1','أسبوع 2','أسبوع 3','أسبوع 4','أسبوع 5'],
+'12':['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر']};
+const CFG={
+ sales:{main:'الإيرادات حسب القناة (ألف ج.م)',names:['المتجر الإلكتروني','الفروع'],base:[60,42],
+  k:[['إجمالي الإيرادات (ج.م)',1254500,''],['الطلبات',8430,''],['العملاء النشطون',6320,''],['معدل التحويل',4.8,'%']],
+  don:'توزيع المبيعات حسب الفئة',parts:[['إلكترونيات',46],['أزياء',33],['منزل',21]],total:'الفئات'},
+ school:{main:'متوسط الدرجات حسب المادة الأساسية (من 100)',names:['الرياضيات','العلوم'],base:[78,84],
+  k:[['متوسط الدرجات',87,'%'],['نسبة الحضور',92,'%'],['واجبات معلقة',12,''],['رسائل جديدة',5,'']],
+  don:'حالة الواجبات',parts:[['مُسلَّمة',68],['متأخرة',12],['قيد الحل',20]],total:'الواجبات'}};
+const state={};
+function seed(){for(const v in CFG){const c=CFG[v];for(const r in LABELS){
+ state[v+r]={s:c.base.map(b=>LABELS[r].map((_,i)=>v=='school'?Math.min(99,b+rnd(-8,9)):b*(0.75+i/LABELS[r].length*.5)*rnd(.8,1.2))),
+ k:c.k.map((k,i)=>({v:v=='sales'&&i<3?k[1]*({'7':.025,'30':.1,'12':1})[r]:k[1],d:rnd(-4,12),h:Array.from({length:16},(_,j)=>50+j*1.5+rnd(-12,12))}))};}
+ state[v+'p']=c.parts.map(p=>p[1]);}}
+let f=[12000,5200,2100,940], prod=[['سماعات لاسلكية',86],['ساعة ذكية',71],['حقيبة ظهر',54],['مصباح مكتبي',38]], present=27;
+const subj=[['اللغة العربية',91],['الرياضيات',78],['العلوم',86],['الإنجليزية',83],['التاريخ',74]];
+
+function tip(e){const t=e.target.closest('[data-t]'),b=$('tip');if(!t){b.hidden=true;return}
+ b.textContent=t.dataset.t;b.hidden=false;
+ b.style.left=Math.max(8,Math.min(e.clientX+12,innerWidth-b.offsetWidth-8))+'px';b.style.top=Math.max(8,e.clientY-b.offsetHeight-10)+'px'}
+addEventListener('pointermove',tip);addEventListener('pointerdown',tip);addEventListener('scroll',()=>$('tip').hidden=true);
+
+function mainChart(){const c=CFG[view],S=state[view+range].s,L=LABELS[range],unit=view=='sales'?' ألف':'';
+ $('mainT').textContent=c.main;
+ $('leg').innerHTML=c.names.map((n,i)=>`<span><i style="background:${C[i]}"></i>${n}</span>`).join('');
+ if(table){$('main').innerHTML=`<div class="scroll"><table><tr><th>الفترة</th>${c.names.map(n=>`<th>${n}</th>`).join('')}</tr>${L.map((l,i)=>`<tr><td>${l}</td>${S.map(s=>`<td>${fmt(s[i])}</td>`).join('')}</tr>`).join('')}</table></div>`;return}
+ const W=Math.max(280,$('main').clientWidth),H=260,R=34,T=8,B=24,pw=W-R-4,ph=H-T-B;
+ const max=view=='school'?100:Math.ceil(Math.max(...S.flat())/20)*20, y=v=>T+ph-v/max*ph, step=pw/L.length, bw=Math.min(16,step*.34);
+ let o=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${c.main}">`;
+ for(let i=0;i<=4;i++){const v=max*i/4;o+=`<line x1="4" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${W-R+6}" y="${y(v)+4}">${v}</text>`}
+ const every=Math.ceil(52/step);
+ L.forEach((l,i)=>{const x=W-R-step*(i+.5); /* الزمن من اليمين إلى اليسار */
+  S.forEach((s,j)=>{const bx=x+(j?-bw-1:1),top=y(s[i]),h=T+ph-top,r=Math.min(4,h);
+   o+=`<path fill="${C[j]}" d="M${bx} ${T+ph}V${top+r}Q${bx} ${top} ${bx+r} ${top}H${bx+bw-r}Q${bx+bw} ${top} ${bx+bw} ${top+r}V${T+ph}Z"/>`});
+  if(i%every==0)o+=`<text x="${x}" y="${H-6}" text-anchor="middle">${l}</text>`;
+  o+=`<rect x="${x-step/2}" y="${T}" width="${step}" height="${ph}" fill="transparent" data-t="${l}\n${c.names.map((n,j)=>n+': '+fmt(S[j][i])+unit).join('\n')}"/>`});
+ $('main').innerHTML=o+'</svg>'}
+
+function kpis(){const c=CFG[view],K=state[view+range].k;
+ if($('kpis').dataset.v!=view){$('kpis').dataset.v=view;$('kpis').innerHTML=c.k.map(k=>`<section class="card k"><div class="sub">${k[0]}</div><div class="v"></div><div class="d"></div><svg class="spark" viewBox="0 0 150 34" preserveAspectRatio="none" aria-hidden="true"></svg></section>`).join('')}
+ [...$('kpis').children].forEach((el,i)=>{const k=K[i],suf=c.k[i][2];
+  count(el.querySelector('.v'),k.v,suf);
+  const d=el.querySelector('.d'),neutralDown=view=='school'&&i==2,good=neutralDown?k.d<0:k.d>=0;
+  d.className='d '+(good?'up':'down');d.textContent=`${k.d>=0?'▲':'▼'} ${Math.abs(k.d).toFixed(1)}% عن الفترة السابقة`;
+  const lo=Math.min(...k.h),hi=Math.max(...k.h),p=k.h.map((v,j)=>`${150-j*10},${30-(v-lo)/(hi-lo||1)*26}`).join(' ');
+  el.querySelector('svg').innerHTML=`<polygon points="150,34 ${p} 0,34" fill="var(--s1)" opacity=".18"/><polyline points="${p}" fill="none" stroke="var(--s1)" stroke-width="2" vector-effect="non-scaling-stroke"/>`})}
+function count(el,to,suf){const from=+el.dataset.n||0,t0=performance.now(),dec=suf&&to<10?1:0;el.dataset.n=to;
+ const show=v=>el.textContent=(dec?v.toFixed(1):fmt(v))+suf;
+ if(matchMedia('(prefers-reduced-motion:reduce)').matches||from==to)return show(to);
+ show(from||to*.9);(function a(t){const p=Math.min(1,(t-t0)/600);show(from+(to-from)*p);if(p<1&&+el.dataset.n==to)requestAnimationFrame(a)})(t0)}
+
+function donut(){const c=CFG[view],P=state[view+'p'],sum=P.reduce((a,b)=>a+b),r=62,len=2*Math.PI*r;let off=0,o='';
+ $('donT').textContent=c.don;
+ const pc=P.map(v=>v/sum*100);
+ pc.forEach((v,i)=>{const l=v/100*len;o+=`<circle cx="80" cy="80" r="${r}" fill="none" stroke="${C[i]}" stroke-width="22" stroke-dasharray="${l-2} ${len-l+2}" stroke-dashoffset="${-off}" transform="rotate(-90 80 80)" data-t="${c.parts[i][0]}: ${v.toFixed(1)}%"/>`;off+=l});
+ $('donut').innerHTML=`<svg viewBox="0 0 160 160">${o}<text x="80" y="86" text-anchor="middle" style="fill:var(--ink);font-size:18px;font-weight:700;direction:rtl">${c.total}</text></svg><ul>${c.parts.map((p,i)=>`<li><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${C[i]};margin-inline-end:7px"></i>${p[0]}</span><b>${pc[i].toFixed(0)}%</b></li>`).join('')}</ul>`}
+
+const bars=list=>list.map(([n,v])=>`<div class="row"><span>${n}</span><b>${Math.round(v)}%</b></div><div class="track"><b style="width:${v}%"></b></div>`).join('');
+const person='<circle cx="12" cy="7" r="5"/><path d="M3 24c0-14 18-14 18 0z"/>';
+function infos(){
+ if(view=='sales'){
+  $('aT').textContent='رحلة العميل';
+  const n=['زيارة المتجر','إضافة للسلة','بدء الدفع','إتمام الشراء'];
+  $('a').innerHTML=f.map((v,i)=>`<div class="step" style="width:${100-i*14}%"><span>${n[i]}</span><b>${fmt(v)}</b></div>`).join('')+`<div class="sub">يشتري ${(f[3]/f[0]*100).toFixed(1)}% من الزوار</div>`;
+  $('bT').textContent='المنتجات الأكثر مبيعًا (نسبة من هدف المنتج)';$('b').innerHTML=bars(prod);
+  const g=Math.min(100,state['sales12'].k[0].v/1600000*100);
+  $('cT').textContent='الهدف السنوي';
+  $('c').innerHTML=`<svg class="chart" viewBox="0 0 200 118"><path d="M20 105A80 80 0 0 1 180 105" fill="none" stroke="var(--grid)" stroke-width="18" stroke-linecap="round"/><path d="M20 105A80 80 0 0 1 180 105" fill="none" stroke="var(--glow)" stroke-width="18" stroke-linecap="round" pathLength="100" stroke-dasharray="${g} 100"/><text x="100" y="100" text-anchor="middle" style="fill:var(--ink);font-size:30px;font-weight:800">${g.toFixed(0)}%</text></svg><div class="sub" style="text-align:center">من هدف 1,600,000 ج.م</div>`;
+ }else{
+  $('aT').textContent='الحضور الآن';
+  $('a').innerHTML=`<div class="people" role="img" aria-label="${present} من 30 حاضرون">${Array.from({length:30},(_,i)=>`<svg viewBox="0 0 24 24" class="${i<present?'':'off'}">${person}</svg>`).join('')}</div><p><b>${present}</b> حاضرًا و<b>${30-present}</b> غائبين من 30 طالبًا</p>`;
+  $('bT').textContent='التقدم حسب المادة';$('b').innerHTML=bars(subj);
+  $('cT').textContent='طالبة اليوم والأحداث القادمة';
+  $('c').innerHTML=`<div class="star"><div class="av">س</div><div><b>سلمى (اسم افتراضي)</b><div class="sub">الصف العاشر · نادي العلوم</div></div></div><ul style="list-style:none;padding:0;margin:12px 0 0"><li><span>رحلة ميدانية</span><b>غدًا</b></li><li><span>اختبار الرياضيات</span><b>الأحد</b></li><li><span>اجتماع أولياء الأمور</span><b>الاثنين</b></li></ul>`;
+ }}
+function render(){kpis();mainChart();donut();infos();$('clock').textContent=new Date().toLocaleTimeString('en-GB')}
+
+function tick(){const s=state[view+range];
+ s.k.forEach((k,i)=>{const [,,suf]=CFG[view].k[i];
+  if(view=='school'&&i>1)k.v=Math.max(0,k.v+Math.round(rnd(-1.4,1.4)));
+  else k.v=suf?Math.min(99,Math.max(1,k.v*rnd(.99,1.01))):k.v*rnd(.998,1.006);
+  k.d=Math.max(-15,Math.min(20,k.d+rnd(-.8,.8)));k.h.shift();k.h.push(Math.max(20,k.h.at(-1)+rnd(-8,10)))});
+ s.s.forEach(a=>{const i=a.length-1;a[i]=Math.max(20,Math.min(view=='school'?99:140,a[i]*rnd(.95,1.06)))});
+ state[view+'p']=state[view+'p'].map(v=>Math.max(5,v+rnd(-1,1)));
+ if(view=='sales'){f=f.map(v=>v*rnd(.99,1.015));prod.forEach(p=>p[1]=Math.max(10,Math.min(98,p[1]+rnd(-2,2.4))))}
+ else{present=Math.max(24,Math.min(30,present+Math.round(rnd(-1,1))));subj.forEach(p=>p[1]=Math.max(50,Math.min(99,p[1]+rnd(-1,1))))}
+ render()}
+function group(id,key,set){$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;set(b.dataset[key]);[...$(id).children].forEach(x=>x.setAttribute('aria-pressed',x==b));render()}}
+group('views','v',v=>view=v);group('ranges','r',r=>range=r);
+$('live').onclick=e=>{live=!live;e.target.setAttribute('aria-pressed',live)};
+$('tbl').onclick=e=>{table=!table;e.target.setAttribute('aria-pressed',table);mainChart()};
+addEventListener('resize',mainChart);
+seed();render();setInterval(()=>{if(live&&!document.hidden)tick()},2500);
+</script>
